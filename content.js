@@ -102,7 +102,7 @@ window.CONTENT = {
       "track": "podcast",
       "title": "الشيخ علاء جابر: استغلال وقتك",
       "note": "بودكاست",
-      "cover": "assets/covers/_LamsT4asMA-1797991706369.jpg"
+      "cover": "assets/covers/_LamsT4asMA-1797991777110.jpg"
     },
     {
       "id": "037lza_9u7k",
