@@ -36,10 +36,14 @@ main{padding-bottom:70px}
   <nav id="tabs"></nav>
 </header>
 <div id="login">
-  <p>اربط اللوحة بالريبو مرة واحدة.</p>
-  <label>الريبو<input id="repo" dir="ltr" value="abdelrahmanEditor/abdelrahman-portfolio"></label>
-  <label>التوكن<input id="token" dir="ltr" type="password"></label><br>
+  <div id="setup">
+    <p>أول مرة على الجهاز ده: الصق التوكن واختار باسورد. بعد كده هتدخل بالباسورد بس.</p>
+    <label>الريبو<input id="repo" dir="ltr" value="abdelrahmanEditor/abdelrahman-portfolio"></label>
+    <label>التوكن<input id="token" dir="ltr" type="password" autocomplete="off"></label>
+  </div>
+  <label>الباسورد<input id="pass" dir="ltr" type="password"></label><br>
   <button id="connect" class="main">دخول</button>
+  <button id="forget" hidden>نسيت الباسورد</button>
 </div>
 <main id="view"></main>
 <div id="status" role="status">اكتب التوكن ودوس دخول.</div>
@@ -239,14 +243,35 @@ async function api(path,body,method=body?"POST":"GET"){
 const decode=(b)=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g,"")),(c)=>c.charCodeAt(0)));
 const read=async(path)=>decode((await api(`contents/${path}?ref=${head}`)).content);
 
+// The token is kept on this device only, encrypted with the password.
+const bytes=(t)=>Uint8Array.from(atob(t),(c)=>c.charCodeAt(0));
+const text64=(b)=>btoa(String.fromCharCode(...new Uint8Array(b)));
+async function keyOf(pass,salt){
+  const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:600000,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+async function lock(token,pass){
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const box=await crypto.subtle.encrypt({name:"AES-GCM",iv},await keyOf(pass,salt),new TextEncoder().encode(token));
+  store.set("vault",JSON.stringify({salt:text64(salt),iv:text64(iv),box:text64(box)}));
+  store.set("token","");
+}
+async function unlock(pass){
+  const v=JSON.parse(store.get("vault"));
+  return new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:bytes(v.iv)},await keyOf(pass,bytes(v.salt)),bytes(v.box)));
+}
 $("connect").onclick=async()=>{
   try{
+    if(store.get("vault")){
+      try{$("token").value=await unlock($("pass").value)}catch{return say("الباسورد غلط.")}
+    }else if(!$("token").value.trim()||$("pass").value.length<8)return say("الصق التوكن واختار باسورد 8 حروف على الأقل.");
     say("بحمّل…");
     head=(await api("git/ref/heads/main")).object.sha;
     const [content,html,style]=await Promise.all(["content.js","index.html","style.css"].map(read));
     const box={};new Function("window",content)(box);data=box.CONTENT;
     page=new DOMParser().parseFromString(html,"text/html");css=style;
-    store.set("repo",$("repo").value);store.set("token",$("token").value);
+    store.set("repo",$("repo").value);
+    if(!store.get("vault"))await lock($("token").value.trim(),$("pass").value);
     $("login").hidden=true;$("publish").hidden=$("logout").hidden=false;
     render();say("جاهز. عدّل وبعدين دوس نشر.");
   }catch(e){say(e.message)}
@@ -271,10 +296,14 @@ $("publish").onclick=async()=>{
   }catch(e){say(e.message)}finally{$("publish").disabled=false}
 };
 
-$("logout").onclick=()=>{store.set("token","");$("token").value="";location.reload()};
+$("logout").onclick=()=>location.reload();
+$("forget").onclick=()=>{if(confirm("هتلصق التوكن من جديد وتختار باسورد تاني. متأكد؟")){store.set("vault","");location.reload()}};
+$("pass").onkeydown=(e)=>e.key==="Enter"&&$("connect").click();
 $("repo").value=store.get("repo")||$("repo").value;
-$("token").value=store.get("token");
-if($("token").value)$("connect").click();
+$("token").value=store.get("token"); // saved by the earlier version; encrypted on next login
+$("setup").hidden=!!store.get("vault");
+$("forget").hidden=!store.get("vault");
+say($("setup").hidden?"اكتب الباسورد.":"الصق التوكن واختار باسورد.");
 </script>
 </body>
 </html>
