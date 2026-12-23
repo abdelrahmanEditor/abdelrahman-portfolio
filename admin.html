@@ -298,8 +298,7 @@ $("publish").onclick=async()=>{
 
 $("logout").onclick=()=>location.reload();
 $("forget").onclick=()=>{if(confirm("هتلصق التوكن من جديد وتختار باسورد تاني. متأكد؟")){store.set("vault","");location.reload()}};
-$("pass").onkeydown=(e)=>e.key==="Enter"&&$("connect").click();
-$("repo").value=store.get("repo")||$("repo").value;
+$("pass").onkeydown=(e)=>{if(e.key==="Enter")$("connect").click()};$("repo").value=store.get("repo")||$("repo").value;
 $("token").value=store.get("token"); // saved by the earlier version; encrypted on next login
 $("setup").hidden=!!store.get("vault");
 $("forget").hidden=!store.get("vault");
