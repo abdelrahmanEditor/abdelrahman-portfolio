@@ -28,6 +28,13 @@ label.check{display:flex;gap:6px;align-items:center}label.check input,input[type
 input[type=color]{width:56px;height:38px;padding:2px}
 #status{position:fixed;bottom:0;inset-inline:0;background:#000;padding:8px 16px;text-align:center;z-index:5}
 main{padding-bottom:70px}
+.videos .card{align-items:center;margin-block:8px;padding:10px}
+.videos .thumb{width:54px;height:72px;flex:none}
+.videos .body{gap:4px}
+.videos b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.videos .tools button{padding:2px 12px}
+summary{cursor:pointer;color:#ff9a5c}
+details[open]{display:grid;gap:8px}
 </style>
 </head>
 <body>
@@ -52,6 +59,7 @@ main{padding-bottom:70px}
 const $=(id)=>document.getElementById(id);
 const say=(t)=>($("status").textContent=t);
 let data,page,css,head,dirty=false,tab="الفيديوهات",kind="reel";
+const opened=new Set(); // video cards left open
 const uploads={}; // path -> data URL, sent on publish
 const store={get:(k)=>{try{return localStorage.getItem(k)||""}catch{return ""}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
 const change=()=>{dirty=true;say("في تعديلات لسه ما اتنشرتش.")};
@@ -128,17 +136,20 @@ function videosTab(){
   return [
     el("div",{className:"tools"},...Object.entries(data.tracks).map(([k,n])=>btn(`${n} (${data.videos.filter((v)=>v.track===k).length})`,()=>{kind=k;render()},k===kind?"main":""))),
     el("div",{className:"card"},el("div",{className:"body"},link,title,add)),
-    sortable(list,(v)=>{
+    el("div",{className:"videos"},sortable(list,(v)=>{
       const inLine=data.timeline.some((c)=>c.id===v.id);
       const check=el("input",{type:"checkbox",checked:inLine,onchange:()=>{
         if(inLine)data.timeline=data.timeline.filter((c)=>c.id!==v.id);else data.timeline.push({id:v.id,seconds:3});
         change();render()}});
-      return [img(coverOf(v)),field("العنوان",v,"title"),field("الوصف",v,"note"),
+      const name=el("b",{textContent:v.title});
+      const more=el("details",{open:opened.has(v.id),ontoggle:()=>more.open?opened.add(v.id):opened.delete(v.id),oninput:()=>(name.textContent=v.title)},
+        el("summary",{textContent:"تعديل التفاصيل"}),field("العنوان",v,"title"),field("الوصف",v,"note"),
         label("النوع",select(v.track,data.tracks,(x)=>{v.track=x;v.category||="other"})),
         v.track==="reel"&&label("القسم",select(v.category,data.categories,(x)=>(v.category=x))),
         upload("تغيير صورة الغلاف",`assets/covers/${v.id}`,(p)=>(v.cover=p)),
-        el("label",{className:"check"},check,"يظهر في التايم لاين")];
-    },reorder,(i)=>{data.videos.splice(data.videos.indexOf(list[i]),1);data.timeline=data.timeline.filter((c)=>c.id!==list[i].id)})
+        el("label",{className:"check"},check,"يظهر في التايم لاين"));
+      return [img(coverOf(v)),name,more];
+    },reorder,(i)=>{data.videos.splice(data.videos.indexOf(list[i]),1);data.timeline=data.timeline.filter((c)=>c.id!==list[i].id)}))
   ];
 }
 
