@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>لوحة التعديل</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:760px;padding:16px;background:#111;color:#eee;font:16px/1.6 system-ui,sans-serif}
+section{background:#1b1b1b;border-radius:16px;padding:16px;margin-block:16px}
+input,select,textarea,button{font:inherit;padding:8px 12px;border-radius:10px;border:1px solid #444;background:#222;color:#eee;max-width:100%}
+input,textarea{width:100%}
+button{cursor:pointer}
+.main{background:#e65100;border-color:#e65100;color:#fff}
+.row{border-top:1px solid #333;padding-block:12px;display:grid;gap:8px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tools input[type=number]{width:80px}
+.tools input[type=checkbox]{width:auto}
+#status{position:sticky;bottom:0;background:#000;padding:10px;border-radius:10px}
+</style>
+</head>
+<body>
+<h1>لوحة التعديل</h1>
+<section>
+  <h2>الربط بـ GitHub (مرة واحدة)</h2>
+  <input id="repo" dir="ltr" placeholder="username/abdelrahman-portfolio" aria-label="الريبو">
+  <input id="token" dir="ltr" type="password" placeholder="GitHub token" aria-label="التوكن">
+  <button id="connect">اربط وحمّل آخر نسخة</button>
+</section>
+<section>
+  <h2>ضيف فيديو</h2>
+  <input id="link" dir="ltr" placeholder="لينك يوتيوب" aria-label="لينك يوتيوب">
+  <input id="title" placeholder="العنوان" aria-label="العنوان">
+  <button class="main" id="add">ضيف</button>
+</section>
+<section><h2>الفيديوهات</h2><div id="videos"></div></section>
+<section><h2>الأقسام</h2><input id="cat" placeholder="اسم قسم جديد للريلز" aria-label="قسم جديد"><button id="addCat">ضيف قسم</button></section>
+<section><h2>آراء العملاء</h2><div id="reviews"></div><button id="addReview">ضيف رأي</button></section>
+<button class="main" id="publish">نشر على الموقع</button>
+<button id="download">تنزيل content.js</button>
+<p id="status" role="status">عدّل وبعدين دوس نشر.</p>
+<script src="content.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
