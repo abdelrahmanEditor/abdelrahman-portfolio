@@ -358,35 +358,3 @@ bindTimeline();
 buildWork();
 buildReviews();
 setPlaying(false);
--shadow:0 0 0 16px #e6510000}}
-الريلز بتتبني من جديد مع الفلاتر
-  new MutationObserver(() => $("reels").querySelectorAll("li:not(.reveal)").forEach(watch)).observe($("reels"), { childList: true });
-}
-/* ---------- أقسام منفصلة وظهور متحرك ---------- */
-{
-  const holder = $("wides").parentElement;
-  holder.querySelector("h2").hidden = true;
-  $("wides").hidden = true;
-  for (const [track, title] of [["ad", "الإعلانات"], ["youtube", "يوتيوب"], ["podcast", "البودكاست"]]) {
-    const list = CONTENT.videos.filter((v) => v.track === track);
-    if (!list.length) continue;
-    holder.append(el("div", { className: "group" },
-      el("h2", { textContent: title }),
-      el("ul", { className: "wides" }, ...list.map(card))));
-  }
-
-  const appear = new IntersectionObserver((entries) => {
-    for (const e of entries) {
-      if (!e.isIntersecting) continue;
-      e.target.classList.add("in");
-      appear.unobserve(e.target);
-    }
-  }, { threshold: 0.1 });
-  const watch = (node) => {
-    node.classList.add("reveal");
-    appear.observe(node);
-  };
-  document.querySelectorAll("main h2, .wides li, .reels li, .cards li, .steps li").forEach(watch);
-  // الريلز بتتبني من جديد مع الفلاتر
-  new MutationObserver(() => $("reels").querySelectorAll("li:not(.reveal)").forEach(watch)).observe($("reels"), { childList: true });
-}
