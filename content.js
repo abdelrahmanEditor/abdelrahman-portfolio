@@ -83,7 +83,7 @@ window.CONTENT = {
       "track": "youtube",
       "title": "أفضل موبايلات 2026",
       "note": "تقنية",
-      "cover": "assets/covers/_pcvqvpJU4g-1797991549271.jpg"
+      "cover": "assets/covers/_pcvqvpJU4g-1797991803025.jpg"
     },
     {
       "id": "G0j8ztRTxdQ",
