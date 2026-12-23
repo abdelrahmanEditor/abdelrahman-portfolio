@@ -2,7 +2,7 @@
 
 const $ = (id) => document.getElementById(id);
 const byId = Object.fromEntries(CONTENT.videos.map((v) => [v.id, v]));
-const cover = (id) => `assets/covers/${id}.webp`;
+const cover = (id) => byId[id]?.cover || `assets/covers/${id}.webp`;
 const watchUrl = (id) => `https://youtu.be/${id}`;
 const PLAY = '<i><svg aria-hidden="true"><use href="#play"/></svg></i>';
 
@@ -14,7 +14,8 @@ function el(tag, props = {}, ...children) {
 
 function embed(video) {
   return el("iframe", {
-    src: `https://www.youtube-nocookie.com/embed/${video.id}?autoplay=1&rel=0&playsinline=1`,
+    // Phones block autoplay with sound: let the visitor tap YouTube's own play button.
+    src: `https://www.youtube.com/embed/${video.id}?autoplay=${matchMedia("(pointer: coarse)").matches ? 0 : 1}&rel=0&playsinline=1`,
     title: video.title,
     allow: "autoplay; encrypted-media; fullscreen; picture-in-picture",
     allowFullscreen: true,
@@ -26,7 +27,7 @@ function embed(video) {
 /* ---------- Timeline ---------- */
 
 let total = 0;
-const clips = CONTENT.timeline.map(({ id, seconds }) => {
+const clips = CONTENT.timeline.filter(({ id }) => byId[id]).map(({ id, seconds }) => {
   const clip = { video: byId[id], start: total, seconds };
   total += seconds;
   return clip;
@@ -331,10 +332,12 @@ function buildReviews() {
 /* ---------- Page ---------- */
 
 for (const band of document.querySelectorAll("[data-video]")) {
-  band.onclick = () => openPlayer(byId[band.dataset.video]);
+  const video = byId[band.dataset.video];
+  if (video) band.onclick = () => openPlayer(video);
+  else band.hidden = true;
 }
 // The wall of covers behind the hero. Each column holds its covers twice, so the loop has no seam.
-for (let col = 0; col < 7; col++) {
+for (let col = 0; col < 7 && reels.length; col++) {
   const covers = [0, 1, 2, 3].map((row) => reels[(col * 4 + row) % reels.length].id);
   $("wall").append(
     el("div", {}, ...[...covers, ...covers].map((id) => el("img", { src: cover(id), alt: "", decoding: "async" }))),
