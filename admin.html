@@ -4,43 +4,277 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>لوحة التعديل</title>
+<title>لوحة التحكم</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0 auto;max-width:760px;padding:16px;background:#111;color:#eee;font:16px/1.6 system-ui,sans-serif}
-section{background:#1b1b1b;border-radius:16px;padding:16px;margin-block:16px}
-input,select,textarea,button{font:inherit;padding:8px 12px;border-radius:10px;border:1px solid #444;background:#222;color:#eee;max-width:100%}
-input,textarea{width:100%}
-button{cursor:pointer}
-.main{background:#e65100;border-color:#e65100;color:#fff}
-.row{border-top:1px solid #333;padding-block:12px;display:grid;gap:8px}
-.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.tools input[type=number]{width:80px}
-.tools input[type=checkbox]{width:auto}
-#status{position:sticky;bottom:0;background:#000;padding:10px;border-radius:10px}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#0f0f10;color:#eee;font:15px/1.7 system-ui,sans-serif}
+header{position:sticky;top:0;z-index:5;background:#17171a;border-bottom:1px solid #2c2c31;padding:10px 16px}
+.bar,.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bar b{font-size:18px;margin-inline-end:auto}
+nav{display:flex;gap:6px;overflow-x:auto;margin-top:8px}
+main,#login{max-width:820px;margin:auto;padding:16px}
+input,select,textarea,button{font:inherit;color:#eee;background:#222226;border:1px solid #3a3a41;border-radius:10px;padding:7px 12px;max-width:100%}
+input,textarea{width:100%}textarea{min-height:80px}
+button{cursor:pointer;white-space:nowrap}
+.main,nav button[aria-pressed=true]{background:#e65100;border-color:#e65100;color:#fff}
+.danger{color:#ff8a80}
+.card{display:flex;gap:12px;background:#1a1a1e;border:1px solid #2c2c31;border-radius:14px;padding:12px;margin-block:10px}
+.card>.body{flex:1;min-width:0;display:grid;gap:8px}
+.card.drag{opacity:.6;border-color:#e65100}
+.grip{touch-action:none;cursor:grab;align-self:start}
+.thumb{width:84px;height:84px;object-fit:cover;border-radius:10px;background:#000}
+label{display:grid;gap:2px;color:#aaa;font-size:13px}
+label.check{display:flex;gap:6px;align-items:center}label.check input,input[type=color]{width:auto}
+input[type=color]{width:56px;height:38px;padding:2px}
+#status{position:fixed;bottom:0;inset-inline:0;background:#000;padding:8px 16px;text-align:center;z-index:5}
+main{padding-bottom:70px}
 </style>
 </head>
 <body>
-<h1>لوحة التعديل</h1>
-<section>
-  <h2>الربط بـ GitHub (مرة واحدة)</h2>
-  <input id="repo" dir="ltr" placeholder="username/abdelrahman-portfolio" aria-label="الريبو">
-  <input id="token" dir="ltr" type="password" placeholder="GitHub token" aria-label="التوكن">
-  <button id="connect">اربط وحمّل آخر نسخة</button>
-</section>
-<section>
-  <h2>ضيف فيديو</h2>
-  <input id="link" dir="ltr" placeholder="لينك يوتيوب" aria-label="لينك يوتيوب">
-  <input id="title" placeholder="العنوان" aria-label="العنوان">
-  <button class="main" id="add">ضيف</button>
-</section>
-<section><h2>الفيديوهات</h2><div id="videos"></div></section>
-<section><h2>الأقسام</h2><input id="cat" placeholder="اسم قسم جديد للريلز" aria-label="قسم جديد"><button id="addCat">ضيف قسم</button></section>
-<section><h2>آراء العملاء</h2><div id="reviews"></div><button id="addReview">ضيف رأي</button></section>
-<button class="main" id="publish">نشر على الموقع</button>
-<button id="download">تنزيل content.js</button>
-<p id="status" role="status">عدّل وبعدين دوس نشر.</p>
-<script src="content.js"></script>
-<script src="admin.js"></script>
+<header>
+  <div class="bar"><b>لوحة التحكم</b><a href="index.html" target="_blank" style="color:#ff9a5c">شوف الموقع</a><button id="publish" class="main" hidden>نشر التعديلات</button><button id="logout" hidden>خروج</button></div>
+  <nav id="tabs"></nav>
+</header>
+<div id="login">
+  <p>اربط اللوحة بالريبو مرة واحدة.</p>
+  <label>الريبو<input id="repo" dir="ltr" value="abdelrahmanEditor/abdelrahman-portfolio"></label>
+  <label>التوكن<input id="token" dir="ltr" type="password"></label><br>
+  <button id="connect" class="main">دخول</button>
+</div>
+<main id="view"></main>
+<div id="status" role="status">اكتب التوكن ودوس دخول.</div>
+<script>
+"use strict";
+const $=(id)=>document.getElementById(id);
+const say=(t)=>($("status").textContent=t);
+let data,page,css,head,dirty=false,tab="الفيديوهات",kind="reel";
+const uploads={}; // path -> data URL, sent on publish
+const store={get:(k)=>{try{return localStorage.getItem(k)||""}catch{return ""}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+const change=()=>{dirty=true;say("في تعديلات لسه ما اتنشرتش.")};
+addEventListener("beforeunload",(e)=>dirty&&e.preventDefault());
+
+function el(tag,props={},...kids){const n=Object.assign(document.createElement(tag),props);n.append(...kids.filter(Boolean));return n}
+const btn=(text,onclick,className="")=>el("button",{type:"button",textContent:text,onclick,className});
+const label=(text,node)=>el("label",{},text,node);
+function input(text,value,set,tag="input"){return label(text,el(tag,{value:value??"",oninput:(e)=>{set(e.target.value);change()}}))}
+const field=(text,obj,key,tag)=>input(text,obj[key],(v)=>(obj[key]=v),tag);
+function select(value,options,set){const n=el("select",{},...Object.entries(options).map(([v,t])=>el("option",{value:v,textContent:t})));n.value=value;n.onchange=()=>{set(n.value);change();render()};return n}
+function move(list,from,to){if(to<0||to>=list.length||from===to)return;list.splice(to,0,...list.splice(from,1));change()}
+
+// Cards that reorder by dragging the grip (mouse and touch) or with the arrows.
+function sortable(items,build,reorder,remove){
+  const box=el("div");
+  items.forEach((item,i)=>{
+    const grip=btn("☰",null,"grip");grip.title="اسحب للترتيب";
+    const [pic,...body]=build(item,i);
+    const tools=el("div",{className:"tools"},grip,btn("↑",()=>{reorder(i,i-1);render()}),btn("↓",()=>{reorder(i,i+1);render()}),
+      remove&&btn("مسح",()=>{if(confirm("متأكد إنك عايز تمسح؟")){remove(i);change();render()}},"danger"));
+    const card=el("div",{className:"card"},pic,el("div",{className:"body"},...body,tools));
+    grip.onpointerdown=(down)=>{
+      down.preventDefault();card.classList.add("drag");
+      const onMove=(e)=>{
+        if(e.clientY<120)scrollBy(0,-12);else if(e.clientY>innerHeight-80)scrollBy(0,12);
+        const next=[...box.children].find((c)=>c!==card&&e.clientY<c.getBoundingClientRect().top+c.offsetHeight/2);
+        if(card.nextElementSibling!==(next||null))box.insertBefore(card,next||null);
+      };
+      const onUp=()=>{removeEventListener("pointermove",onMove);removeEventListener("pointerup",onUp);removeEventListener("pointercancel",onUp);
+        reorder(i,[...box.children].indexOf(card));render()};
+      addEventListener("pointermove",onMove);addEventListener("pointerup",onUp);addEventListener("pointercancel",onUp);
+    };
+    box.append(card);
+  });
+  return box;
+}
+
+function upload(text,path,done){
+  const file=el("input",{type:"file",accept:"image/*"});
+  file.onchange=()=>{
+    const f=file.files[0];if(!f)return;
+    if(f.size>3e6)return say("الصورة أكبر من 3 ميجا، صغّرها الأول.");
+    const reader=new FileReader();
+    reader.onload=()=>{
+      const ext=(f.name.split(".").pop()||"jpg").toLowerCase().replace(/\W/g,"");
+      const target=`${path}-${Date.now()}.${ext}`;
+      uploads[target]=reader.result;done(target);change();render();
+    };
+    reader.readAsDataURL(f);
+  };
+  return label(text,file);
+}
+const img=(src)=>el("img",{className:"thumb",src:uploads[src]||src,alt:""});
+const coverOf=(v)=>v.cover||`assets/covers/${v.id}.webp`;
+const ytId=(s)=>s.trim().match(/(?:youtu\.be\/|v=|shorts\/|embed\/|live\/|^)([\w-]{11})(?:[?&#\/]|$)/)?.[1];
+
+function videosTab(){
+  const link=el("input",{placeholder:"لينك يوتيوب",dir:"ltr"}),title=el("input",{placeholder:"العنوان"});
+  const add=btn("ضيف فيديو",()=>{
+    const id=ytId(link.value);
+    if(!id||!title.value.trim())return say("اكتب لينك صحيح وعنوان.");
+    if(data.videos.some((v)=>v.id===id))return say("الفيديو ده موجود قبل كده.");
+    data.videos.unshift({id,track:kind,category:"other",title:title.value.trim(),note:"مونتاج",cover:`https://i.ytimg.com/vi/${id}/hqdefault.jpg`});
+    change();render();
+  },"main");
+  const list=data.videos.filter((v)=>v.track===kind);
+  const reorder=(from,to)=>{
+    if(to<0||to>=list.length||from===to)return;
+    const slots=list.map((v)=>data.videos.indexOf(v));
+    move(list,from,to);
+    slots.forEach((slot,i)=>(data.videos[slot]=list[i]));
+  };
+  return [
+    el("div",{className:"tools"},...Object.entries(data.tracks).map(([k,n])=>btn(`${n} (${data.videos.filter((v)=>v.track===k).length})`,()=>{kind=k;render()},k===kind?"main":""))),
+    el("div",{className:"card"},el("div",{className:"body"},link,title,add)),
+    sortable(list,(v)=>{
+      const inLine=data.timeline.some((c)=>c.id===v.id);
+      const check=el("input",{type:"checkbox",checked:inLine,onchange:()=>{
+        if(inLine)data.timeline=data.timeline.filter((c)=>c.id!==v.id);else data.timeline.push({id:v.id,seconds:3});
+        change();render()}});
+      return [img(coverOf(v)),field("العنوان",v,"title"),field("الوصف",v,"note"),
+        label("النوع",select(v.track,data.tracks,(x)=>{v.track=x;v.category||="other"})),
+        v.track==="reel"&&label("القسم",select(v.category,data.categories,(x)=>(v.category=x))),
+        upload("تغيير صورة الغلاف",`assets/covers/${v.id}`,(p)=>(v.cover=p)),
+        el("label",{className:"check"},check,"يظهر في التايم لاين")];
+    },reorder,(i)=>{data.videos.splice(data.videos.indexOf(list[i]),1);data.timeline=data.timeline.filter((c)=>c.id!==list[i].id)})
+  ];
+}
+
+function timelineTab(){
+  return [el("p",{textContent:"رتّب الكليبات وحدد مدة كل واحد بالثواني."}),
+    sortable(data.timeline,(c)=>{const v=data.videos.find((x)=>x.id===c.id);
+      return [v&&img(coverOf(v)),el("b",{textContent:v?.title||c.id}),input("الثواني",c.seconds,(x)=>(c.seconds=Math.max(1,Number(x)||1)))]},
+      (f,t)=>move(data.timeline,f,t),(i)=>data.timeline.splice(i,1))];
+}
+
+function categoriesTab(){
+  const entries=Object.entries(data.categories);
+  const apply=()=>(data.categories=Object.fromEntries(entries));
+  const name=el("input",{placeholder:"اسم قسم جديد"});
+  return [el("div",{className:"card"},el("div",{className:"body"},name,btn("ضيف قسم",()=>{if(name.value.trim()){data.categories[`c${Date.now()}`]=name.value.trim();change();render()}},"main"))),
+    sortable(entries,(e)=>[null,input("اسم القسم",e[1],(x)=>{e[1]=x;apply()})],
+      (f,t)=>{move(entries,f,t);apply()},
+      (i)=>{const key=entries[i][0];if(key==="other")return say("قسم منوعات أساسي ومينفعش يتمسح.");
+        data.videos.forEach((v)=>v.category===key&&(v.category="other"));entries.splice(i,1);apply()})];
+}
+
+function reviewsTab(){
+  return [btn("ضيف رأي",()=>{data.reviews.unshift({name:"",type:"",stars:5,comment:""});change();render()},"main"),
+    sortable(data.reviews,(r)=>[null,field("اسم العميل",r,"name"),field("نوع الشغل",r,"type"),field("الرأي",r,"comment","textarea"),
+      label("التقييم",select(r.stars,{5:"★★★★★",4:"★★★★",3:"★★★",2:"★★",1:"★"},(x)=>(r.stars=Number(x))))],
+      (f,t)=>move(data.reviews,f,t),(i)=>data.reviews.splice(i,1))];
+}
+
+const card=(title,...kids)=>el("div",{className:"card"},el("div",{className:"body"},el("b",{textContent:title}),...kids));
+function textsOf(root){
+  const walker=page.createTreeWalker(root,NodeFilter.SHOW_TEXT),out=[];
+  while(walker.nextNode()){
+    const node=walker.currentNode;
+    if(!node.nodeValue.trim()||node.parentElement.closest("svg,script,.monitor,.timeline,#count,#player"))continue;
+    out.push(input("",node.nodeValue.trim(),(v)=>(node.nodeValue=node.nodeValue.replace(/^(\s*)[\s\S]*?(\s*)$/,(m,a,b)=>a+v+b)),node.nodeValue.trim().length>50?"textarea":"input"));
+  }
+  return out;
+}
+function textsTab(){
+  const desc=page.querySelector('meta[name="description"]');
+  const blocks=[...page.querySelectorAll("body>header,main>*,body>footer,body>aside")];
+  return [card("بيانات جوجل ومشاركة اللينك",
+      input("عنوان الصفحة",page.title,(v)=>{page.title=v;page.querySelector('meta[property="og:title"]')?.setAttribute("content",v)}),
+      desc&&input("الوصف",desc.content,(v)=>{desc.setAttribute("content",v);page.querySelector('meta[property="og:description"]')?.setAttribute("content",v)})),
+    ...blocks.map((b,i)=>{const t=textsOf(b);return t.length&&card(b.querySelector("h1,h2,b")?.textContent.trim()||(b.tagName==="HEADER"?"أعلى الصفحة":`جزء ${i+1}`),...t)}).filter(Boolean)];
+}
+
+// Services and steps: whole cards that can be added, removed and reordered.
+function listTab(selector,title){
+  const ul=page.querySelector(selector);if(!ul)return [];
+  const items=[...ul.children];
+  const commit=()=>{ul.replaceChildren(...items);if(selector===".steps")items.forEach((li,i)=>{const n=li.querySelector("i");if(n)n.textContent=i+1})};
+  return [el("h3",{textContent:title}),
+    items.length&&btn("ضيف عنصر",()=>{const copy=items.at(-1).cloneNode(true);copy.querySelector("h3").textContent="عنوان جديد";copy.querySelector("p").textContent="الوصف";items.push(copy);commit();change();render()},"main"),
+    sortable(items,(li)=>{const h=li.querySelector("h3"),p=li.querySelector("p");
+      return [null,input("العنوان",h.textContent,(v)=>(h.textContent=v)),input("الوصف",p.textContent,(v)=>(p.textContent=v),"textarea")]},
+      (f,t)=>{move(items,f,t);commit()},(i)=>{if(items.length===1)return say("لازم يفضل عنصر واحد.");items.splice(i,1);commit()})];
+}
+
+function contactTab(){
+  const links=()=>[...page.querySelectorAll("a[href]")];
+  const wa=links().map((a)=>a.getAttribute("href").match(/wa\.me\/(\d+)/)?.[1]).find(Boolean)||"";
+  const mail=page.querySelector('a[href^="mailto:"]'),tel=page.querySelector('a[href^="tel:"]');
+  let number=wa;
+  return [card("بيانات التواصل",
+    input("رقم الواتساب بكود الدولة من غير +",wa,(v)=>{const n=v.replace(/\D/g,"");if(!n)return;links().forEach((a)=>a.setAttribute("href",a.getAttribute("href").replace(`wa.me/${number}`,`wa.me/${n}`)));number=n}),
+    mail&&input("الإيميل",mail.textContent,(v)=>{mail.textContent=v;mail.setAttribute("href",`mailto:${v}`)}),
+    tel&&input("رقم التليفون",tel.textContent,(v)=>{tel.textContent=v;tel.setAttribute("href",`tel:${v.replace(/[^\d+]/g,"")}`)}))];
+}
+
+function imagesTab(){
+  const videos=Object.fromEntries(data.videos.map((v)=>[v.id,v.title]));
+  return [...page.querySelectorAll("img[src]")].filter((i)=>!i.closest(".monitor")).map((i)=>{
+    const src=i.getAttribute("src"),band=i.closest("[data-video]");
+    return el("div",{className:"card"},img(src),el("div",{className:"body"},el("b",{textContent:i.alt||src.split("/").pop()}),
+      upload("غيّر الصورة",src.replace(/(-\d{13})?\.\w+$/,""),(p)=>i.setAttribute("src",p)),
+      band&&label("الفيديو اللي بيتفتح",select(band.dataset.video,videos,(v)=>band.setAttribute("data-video",v)))));
+  });
+}
+
+function colorsTab(){
+  const found=[...css.matchAll(/(--[\w-]+)\s*:\s*(#[0-9a-fA-F]{6})\b/g)];
+  return [card("ألوان الموقع",...found.map(([,name,value])=>label(name,el("input",{type:"color",value,onchange:(e)=>{
+    css=css.replace(new RegExp(`(${name}\\s*:\\s*)#[0-9a-fA-F]{6}`),`$1${e.target.value}`);change();render()}}))))];
+}
+
+const TABS={"الفيديوهات":videosTab,"التايم لاين":timelineTab,"الأقسام":categoriesTab,"النصوص":textsTab,"الخدمات والخطوات":()=>[...listTab(".cards","الخدمات"),...listTab(".steps","خطوات الشغل")],"الصور":imagesTab,"الآراء":reviewsTab,"التواصل":contactTab,"الألوان":colorsTab};
+function render(){
+  const y=scrollY;
+  $("tabs").replaceChildren(...Object.keys(TABS).map((name)=>{const b=btn(name,()=>{tab=name;render();scrollTo(0,0)});b.setAttribute("aria-pressed",name===tab);return b}));
+  $("view").replaceChildren(...TABS[tab]().filter(Boolean));
+  scrollTo(0,y);
+}
+
+async function api(path,body,method=body?"POST":"GET"){
+  const repo=$("repo").value.trim().replace(/^https:\/\/github\.com\//,"").replace(/(\.git)?\/*$/,"");
+  const res=await fetch(`https://api.github.com/repos/${repo}/${path}`,{method,cache:"no-store",body:body&&JSON.stringify(body),
+    headers:{Authorization:`Bearer ${$("token").value.trim()}`,Accept:"application/vnd.github+json"}});
+  if(!res.ok)throw new Error({401:"التوكن غلط أو انتهى",403:"التوكن ملوش صلاحية كتابة",404:"الريبو مش موجود أو التوكن مش شايفه",422:"الموقع اتغير من مكان تاني، اعمل تحديث للصفحة وعدّل تاني"}[res.status]||`خطأ ${res.status}`);
+  return res.json();
+}
+const decode=(b)=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g,"")),(c)=>c.charCodeAt(0)));
+const read=async(path)=>decode((await api(`contents/${path}?ref=${head}`)).content);
+
+$("connect").onclick=async()=>{
+  try{
+    say("بحمّل…");
+    head=(await api("git/ref/heads/main")).object.sha;
+    const [content,html,style]=await Promise.all(["content.js","index.html","style.css"].map(read));
+    const box={};new Function("window",content)(box);data=box.CONTENT;
+    page=new DOMParser().parseFromString(html,"text/html");css=style;
+    store.set("repo",$("repo").value);store.set("token",$("token").value);
+    $("login").hidden=true;$("publish").hidden=$("logout").hidden=false;
+    render();say("جاهز. عدّل وبعدين دوس نشر.");
+  }catch(e){say(e.message)}
+};
+
+$("publish").onclick=async()=>{
+  if(!data.timeline.length)return say("لازم فيديو واحد على الأقل في التايم لاين.");
+  try{
+    say("بنشر…");$("publish").disabled=true;
+    const content={...data,reviews:data.reviews.filter((r)=>r.name&&r.comment)};
+    const files={"content.js":`window.CONTENT = ${JSON.stringify(content,null,2)};\n`,"index.html":`<!DOCTYPE html>\n${page.documentElement.outerHTML}\n`,"style.css":css};
+    const tree=Object.entries(files).map(([path,text])=>({path,mode:"100644",type:"blob",content:text}));
+    for(const [path,url] of Object.entries(uploads)){
+      const blob=await api("git/blobs",{content:url.split(",")[1],encoding:"base64"});
+      tree.push({path,mode:"100644",type:"blob",sha:blob.sha});
+    }
+    const parent=await api(`git/commits/${head}`);
+    const made=await api("git/trees",{base_tree:parent.tree.sha,tree});
+    const commit=await api("git/commits",{message:"تعديل من لوحة التحكم",tree:made.sha,parents:[head]});
+    await api("git/refs/heads/main",{sha:commit.sha},"PATCH");
+    head=commit.sha;dirty=false;say("اتنشر. هيظهر على الموقع خلال دقيقة أو اتنين.");
+  }catch(e){say(e.message)}finally{$("publish").disabled=false}
+};
+
+$("logout").onclick=()=>{store.set("token","");$("token").value="";location.reload()};
+$("repo").value=store.get("repo")||$("repo").value;
+$("token").value=store.get("token");
+if($("token").value)$("connect").click();
+</script>
 </body>
 </html>
