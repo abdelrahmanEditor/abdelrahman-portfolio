@@ -358,3 +358,40 @@ bindTimeline();
 buildWork();
 buildReviews();
 setPlaying(false);
+/* ---------- تقسيم الفيديوهات وظهور متحرك ---------- */
+{
+  const list = $("wides");
+  list.parentElement.querySelector("h2").textContent = "الفيديوهات الطويلة";
+  const bar = el("div", { className: "filters" });
+  list.before(bar);
+  const tabs = [["ad", "إعلانات"], ["youtube", "يوتيوب"], ["podcast", "بودكاست"]]
+    .map(([track, title]) => [track, title, CONTENT.videos.filter((v) => v.track === track)])
+    .filter(([, , videos]) => videos.length);
+  const show = (track, videos) => {
+    for (const b of bar.children) b.setAttribute("aria-pressed", b.dataset.track === track);
+    list.replaceChildren(...videos.map(card));
+  };
+  for (const [track, title, videos] of tabs) {
+    const b = el("button", { type: "button", textContent: `${title} (${videos.length})`, onclick: () => show(track, videos) });
+    b.dataset.track = track;
+    bar.append(b);
+  }
+  if (tabs.length) show(tabs[0][0], tabs[0][2]);
+
+  const appear = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      e.target.classList.add("in");
+      appear.unobserve(e.target);
+    }
+  }, { threshold: 0.1 });
+  const watch = (node) => {
+    node.classList.add("reveal");
+    appear.observe(node);
+  };
+  document.querySelectorAll("main h2, .wides li, .reels li, .cards li, .steps li").forEach(watch);
+  // الكروت بتتبني من جديد مع الفلاتر
+  for (const ul of [$("reels"), $("wides")]) {
+    new MutationObserver(() => ul.querySelectorAll("li:not(.reveal)").forEach(watch)).observe(ul, { childList: true });
+  }
+}
